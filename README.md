@@ -24,7 +24,7 @@
 In Progress
 
 - [x] Environment and infrastructure setup.
-- [ ] Raw data ingestion (Bronze Layer).
+- [X] Raw data ingestion (Bronze Layer).
 - [ ] Data standardization and validation (Silver Layer).
 - [ ] Quarantine implementation.
 - [ ] Analytical data modeling (Gold Layer).
@@ -122,6 +122,12 @@ Project_FoodFactoryAnalytics/
 │
 ├── img/
 │   └── comunidados_logo.png
+│
+├── notebooks/
+│   ├── bronze/
+│   │   └── 01_bronze_ingestion.py
+│   ├── silver/
+│   └── gold/ 
 │
 ├── requirements.txt
 ├── README.md
