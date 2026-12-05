@@ -129,6 +129,9 @@ Project_FoodFactoryAnalytics/
 │   ├── silver/
 │   └── gold/ 
 │
+├── sql/
+│   └── catalog_schema_creation.dbquery.ipynb
+│
 ├── requirements.txt
 ├── README.md
 └── .gitignore
