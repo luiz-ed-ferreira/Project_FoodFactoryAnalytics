@@ -127,10 +127,11 @@ Project_FoodFactoryAnalytics/
 │   ├── bronze/
 │   │   └── 01_bronze_ingestion.py
 │   ├── silver/
+│   │   └── 01_silver_transformation.ipynb
 │   └── gold/ 
 │
 ├── sql/
-│   └── catalog_schema_creation.dbquery.ipynb
+│   └── catalog_schema_creation.sql
 │
 ├── requirements.txt
 ├── README.md
