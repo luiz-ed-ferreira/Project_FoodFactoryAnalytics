@@ -59,7 +59,7 @@ def write_bronze_table(dataframe: DataFrame, table_name: str) -> None:
     )
     print(f"Table successfully created: {full_table_name}")
 
-#Configuration the tables
+#Configuration for tables
 CATALOG_NAME = "food_factory_analytics"
 BRONZE_SCHEMA = "bronze"
 
