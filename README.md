@@ -27,8 +27,8 @@ In Progress
 - [X] Raw data ingestion (Bronze Layer).
 - [x] Data standardization and validation (Silver Layer).
 - [x] Quarantine implementation.
-- [ ] Analytical data modeling (Gold Layer).
-- [ ] OEE calculations and validation.
+- [x] Analytical data modeling (Gold Layer).
+- [x] OEE calculations and validation.
 - [ ] Downtime and quality analysis.
 - [ ] IoT integration and micro-stoppage detection.
 - [ ] Incremental processing and pipeline orchestration.
@@ -244,10 +244,11 @@ Project_FoodFactoryAnalytics/
 │
 ├── notebooks/
 │   ├── bronze/
-│   │   └── 01_bronze_ingestion.py
+│   │   └── 01_bronze_ingestion.ipynb
 │   ├── silver/
 │   │   └── 01_silver_transformation.ipynb
 │   └── gold/ 
+│       └── 01_gold_oee.ipynb
 │
 ├── sql/
 │   └── catalog_schema_creation.sql
