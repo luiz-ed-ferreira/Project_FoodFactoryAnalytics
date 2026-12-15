@@ -25,8 +25,8 @@ In Progress
 
 - [x] Environment and infrastructure setup.
 - [X] Raw data ingestion (Bronze Layer).
-- [ ] Data standardization and validation (Silver Layer).
-- [ ] Quarantine implementation.
+- [x] Data standardization and validation (Silver Layer).
+- [x] Quarantine implementation.
 - [ ] Analytical data modeling (Gold Layer).
 - [ ] OEE calculations and validation.
 - [ ] Downtime and quality analysis.
@@ -46,6 +46,148 @@ In Progress
 - Automated and incremental data processing.
 
 **Analysis Period:** November 2–14, 2026.
+
+### Data Sources
+
+> The project uses seven datasets distributed across four operational systems.
+
+| Dataset | Source System | Format | Description |
+|---|---|---|---|
+| `ordens_producao` | MES | CSV | Production orders |
+| `paradas` | MES | CSV | Machine downtime records |
+| `inspecoes` | Laboratory | CSV | Quality inspection samples |
+| `sensores` | IoT | JSONL | Machine sensor readings |
+| `produtos` | ERP | CSV | Product master data |
+| `linhas` | ERP | CSV | Production line registry |
+| `motivos_parada` | ERP | CSV | Downtime reason registry |
+
+> The dataset covers four packaging lines, producing biscuits, pasta, and powdered chocolate products.
+
+#### Data Processing Considerations
+
+- Brazilian data format: semicolon-separated CSV files, decimal commas, and day/month/year dates.
+- Different time zones: MES and laboratory records use Brasília time, while IoT sensor timestamps are in UTC.
+- Daily files: operational datasets are delivered as separate daily files, while ERP registries are provided as consolidated files.
+- File resubmissions: some MES production order files were corrected and resent, requiring version management.
+
+### 🥉 Bronze Layer – Raw Data Ingestion
+
+> The Bronze layer stores the source data in its original form, preserving ingestion metadata for traceability.
+
+#### Implementation
+
+- Created the `food_factory_analytics` catalog and the `bronze`, `silver`, and `gold` schemas.
+- Created a Unity Catalog Volume at `food_factory_analytics.bronze.raw_files` to store the source files.
+- Uploaded all 53 source files to the Volume.
+- Read CSV files using the semicolon (`;`) delimiter and UTF-8 encoding. CSV columns were initially loaded as strings to avoid incorrect type inference with Brazilian numeric and date formats.
+- Read IoT files in JSON Lines format.
+- Added `_source_file` using the Unity Catalog-compatible `_metadata.file_path` metadata field.
+- Added `_ingested_at` using the Spark `current_timestamp()` function.
+- Persisted the seven ingested datasets as Delta tables.
+
+#### Bronze Tables
+
+| Delta Table | Source Dataset | Records |
+|---|---|---:|
+| `bronze.products` | `produtos` | 11 |
+| `bronze.production_lines` | `linhas` | 4 |
+| `bronze.downtime_reasons` | `motivos_parada` | 9 |
+| `bronze.production_orders` | `ordens_producao` | 159 |
+| `bronze.downtimes` | `paradas` | 269 |
+| `bronze.quality_inspections` | `inspecoes` | 1,305 |
+| `bronze.iot_sensors` | `sensores` | 45,961 |
+| **Total** | | **47,718** |
+
+#### Bronze Validation
+
+- Confirmed the expected record count for all seven datasets.
+- Confirmed that the 53 source files were represented in the ingestion metadata.
+- Checked that `_ingested_at` contained no null values.
+- Verified the Delta tables in the Bronze schema.
+
+### 🥈 Silver Layer – Data Standardization and Quality
+
+> The Silver layer standardizes source fields, converts data types, removes duplicate records, applies business validation rules, and separates invalid records into quarantine tables.
+
+#### Standardization and Transformation
+
+- Standardized identifiers and text fields by trimming whitespace and applying uppercase where appropriate.
+- Converted numeric fields to appropriate numeric types.
+- Parsed Brazilian date and timestamp formats.
+- Converted comma decimal separators to decimal points before casting laboratory inspection weights.
+- Configured the Spark session timezone to `America/Sao_Paulo` before parsing local MES and laboratory timestamps.
+- Parsed IoT timestamps containing the UTC `Z` suffix, preserving the correct instant and displaying the values in Brasília local time.
+- Removed exact duplicate business records while excluding ingestion metadata from the deduplication comparison.
+- For production orders, retained the latest version per `id_ordem`, based on the greatest `atualizado_em` value.
+
+#### Data Quality Rules
+
+Records are evaluated in the order below. Each invalid record is assigned the first applicable rejection reason and moved to its corresponding quarantine table.
+
+| Dataset | Rule | Validation |
+|---|---|---|
+| Production orders | R1 | Production line does not exist in the line registry. |
+| Production orders | R2 | SKU does not exist in the product registry. |
+| Production orders | R3 | End timestamp is less than or equal to start timestamp. |
+| Production orders | R4 | Produced quantity is negative. |
+| Production orders | R5 | Rejected quantity is negative or greater than produced quantity. |
+| Downtimes | P1 | Production line does not exist in the line registry. |
+| Downtimes | P2 | Downtime reason code does not exist in the reason registry. |
+| Downtimes | P3 | End timestamp is less than or equal to start timestamp. |
+| Quality inspections | I1 | Referenced production order is not valid in Silver. |
+| Quality inspections | I2 | Average measured weight is null or less than or equal to zero. |
+| IoT sensors | S1 | Sensor speed is null. |
+
+Additional handling:
+
+- Negative sensor temperatures are converted to null without removing the corresponding sensor readings.
+- Zero-speed sensor readings are retained because they are relevant to the later detection of unreported machine micro-stoppages.
+- Quality inspections referencing quarantined production orders are also quarantined through referential validation.
+
+#### Silver Tables and Validation Results
+
+| Delta Table | Valid Records | Quarantined Records |
+|---|---:|---:|
+| `silver.products` | 11 | – |
+| `silver.production_lines` | 4 | – |
+| `silver.downtime_reasons` | 9 | – |
+| `silver.production_orders` | 126 | 9 |
+| `silver.downtimes` | 259 | 4 |
+| `silver.quality_inspections` | 1,188 | 102 |
+| `silver.iot_sensors` | 45,776 | 42 |
+| **Total** | **47,373** | **157** |
+
+> The totals above represent the seven main Silver datasets and their corresponding quarantined records. Reference datasets did not generate quarantine records.
+
+#### Quarantine Breakdown
+
+| Quarantine Table | Records | Rejection Reasons |
+|---|---:|---|
+| `silver.quarantine_production_orders` | 9 | R1: 1, R2: 2, R3: 2, R4: 2, R5: 2 |
+| `silver.quarantine_downtimes` | 4 | P2: 2, P3: 2 |
+| `silver.quarantine_quality_inspections` | 102 | I1: 96, I2: 6 |
+| `silver.quarantine_iot_sensors` | 42 | S1: 42 |
+| **Total** | **157** | |
+
+#### Silver Validation Summary
+
+- Reconciled processed, valid, and quarantined records for each transformed dataset.
+- Checked reference data for null identifiers, duplicate identifiers, invalid numeric values, and invalid shift intervals.
+- Confirmed that all product production-line references matched the production-line registry.
+- Confirmed that the 84 negative IoT temperature readings were converted to null and remained in the valid Silver sensor dataset.
+- Confirmed that the 42 sensor records with null speed were quarantined, while zero-speed readings were retained.
+- Persisted the seven main Silver Delta tables and four quarantine Delta tables.
+
+### 🥇 Gold Layer - Analytics
+
+> The next stage will create business-oriented analytical datasets from the validated Silver tables.
+
+Planned deliverables:
+
+- `gold.oee_linha_dia`: daily OEE metrics by production line, including Availability, Performance, Quality, and OEE.
+- `gold.paradas_motivo`: downtime occurrences and total downtime duration by reason.
+- Quality analysis datasets for rejection rates and excess product weight.
+- IoT analysis to identify unreported machine micro-stoppages and investigate vibration patterns.
 
 ### Criterion
 
@@ -87,29 +229,6 @@ In Progress
 - Orchestrate pipeline execution with execution logs.
 - Investigate the relationship between machine vibration patterns and mechanical failures.
 
-### Data Sources
-
-> The project uses seven datasets distributed across four operational systems.
-
-| Dataset | Source System | Format | Description |
-|---|---|---|---|
-| `ordens_producao` | MES | CSV | Production orders |
-| `paradas` | MES | CSV | Machine downtime records |
-| `inspecoes` | Laboratory | CSV | Quality inspection samples |
-| `sensores` | IoT | JSONL | Machine sensor readings |
-| `produtos` | ERP | CSV | Product master data |
-| `linhas` | ERP | CSV | Production line registry |
-| `motivos_parada` | ERP | CSV | Downtime reason registry |
-
-> The dataset covers four packaging lines, producing biscuits, pasta, and powdered chocolate products.
-
-#### Data Processing Considerations
-
-- Brazilian data format: semicolon-separated CSV files, decimal commas, and day/month/year dates.
-- Different time zones: MES and laboratory records use Brasília time, while IoT sensor timestamps are in UTC.
-- Daily files: operational datasets are delivered as separate daily files, while ERP registries are provided as consolidated files.
-- File resubmissions: some MES production order files were corrected and resent, requiring version management.
-
 ### Project Architecture
 
 ```text
@@ -138,7 +257,7 @@ Project_FoodFactoryAnalytics/
 └── .gitignore
 ```
 
-. *The project structure will evolve as the data engineering and analytics components are implemented.*
+> *The project structure will evolve as the data engineering and analytics components are implemented.*
 
 ### Prerequisites & Software
 
