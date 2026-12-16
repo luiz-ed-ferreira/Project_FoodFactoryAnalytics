@@ -29,7 +29,7 @@ In Progress
 - [x] Quarantine implementation.
 - [x] Analytical data modeling (Gold Layer).
 - [x] OEE calculations and validation.
-- [ ] Downtime and quality analysis.
+- [X] Downtime and quality analysis.
 - [ ] IoT integration and micro-stoppage detection.
 - [ ] Incremental processing and pipeline orchestration.
 - [ ] Interactive Streamlit dashboard.
@@ -45,7 +45,7 @@ In Progress
 - Data quality management, validation, and quarantine processes.
 - Automated and incremental data processing.
 
-**Analysis Period:** November 2–14, 2026.
+***Analysis Period:** November 2–14, 2026.*
 
 ### Data Sources
 
@@ -122,7 +122,7 @@ In Progress
 
 #### Data Quality Rules
 
-Records are evaluated in the order below. Each invalid record is assigned the first applicable rejection reason and moved to its corresponding quarantine table.
+> Records are evaluated in the order below. Each invalid record is assigned the first applicable rejection reason and moved to its corresponding quarantine table.
 
 | Dataset | Rule | Validation |
 |---|---|---|
@@ -138,7 +138,7 @@ Records are evaluated in the order below. Each invalid record is assigned the fi
 | Quality inspections | I2 | Average measured weight is null or less than or equal to zero. |
 | IoT sensors | S1 | Sensor speed is null. |
 
-Additional handling:
+**Additional handling:**
 
 - Negative sensor temperatures are converted to null without removing the corresponding sensor readings.
 - Zero-speed sensor readings are retained because they are relevant to the later detection of unreported machine micro-stoppages.
@@ -180,14 +180,125 @@ Additional handling:
 
 ### 🥇 Gold Layer - Analytics
 
-> The next stage will create business-oriented analytical datasets from the validated Silver tables.
+> The Gold layer transforms validated Silver datasets into business-oriented analytical metrics to support production efficiency, downtime management, and quality monitoring.
 
-Planned deliverables:
+> The first analytical notebook, `01_gold_oee_downtime.py`, implements OEE, downtime Pareto, and product quality analyses.
 
-- `gold.oee_linha_dia`: daily OEE metrics by production line, including Availability, Performance, Quality, and OEE.
-- `gold.paradas_motivo`: downtime occurrences and total downtime duration by reason.
-- Quality analysis datasets for rejection rates and excess product weight.
-- IoT analysis to identify unreported machine micro-stoppages and investigate vibration patterns.
+#### Overall Equipment Effectiveness (OEE)
+
+**OEE was calculated using three performance indicators:**
+
+- **Availability:** Operating Time / Planned Production Time.
+- **Performance:** Theoretical Production Time / Operating Time.
+- **Quality:** Approved Quantity / Produced Quantity.
+
+**OEE is calculated as:**
+
+`OEE = Availability × Performance × Quality`
+
+Business rules:
+- Production shifts run from 06:00 to 22:00 (960 minutes).
+- Scheduled downtime is excluded from planned production time.
+- Only downtime classified as impacting OEE is considered production loss.
+- Incomplete production days are retained but excluded from OEE calculations.
+- Consolidated indicators are calculated from aggregated times and quantities, rather than averaging daily percentages.
+
+**Consolidated OEE results:**
+
+| Production Line | Complete Days | Availability | Performance | Quality | OEE |
+|---|---:|---:|---:|---:|---:|
+| L1 | 9 | 93.13% | 94.20% | 97.62% | 85.64% |
+| L2 | 9 | 91.82% | 88.55% | 98.08% | 79.75% |
+| L3 | 11 | 87.99% | 92.26% | 98.26% | 79.77% |
+| L4 | 10 | 88.18% | 96.29% | 98.52% | 83.66% |
+
+**The analysis identified different operational improvement opportunities:**
+
+- L2: lowest performance (88.55%).
+- L3: lowest availability (87.99%).
+- L1: highest consolidated OEE (85.64%).
+
+> Daily validation covered 48 line/date records, including 39 complete and 9 incomplete production days. No invalid time calculations or OEE components above 100% were identified.
+
+#### Downtime Analysis
+
+> Downtime occurrences were analyzed using the ERP downtime reason registry. Only events classified as impacting OEE (`entra_no_oee = 'S'`) were included in the Pareto analysis.
+
+**Downtime Pareto results:**
+
+<p align="center">
+  <img src="img/downtime_pareto.png" alt="Downtime Pareto">
+</p>
+
+| Code | Downtime Reason | Lost Time (min) | Contribution | Cumulative |
+|---|---|---:|---:|---:|
+| M10 | Product Changeover (Setup) | 1,925 | 46.11% | 46.11% |
+| M20 | Mechanical Breakdown | 795 | 19.04% | 65.15% |
+| M11 | Machine Adjustment | 520 | 12.46% | 77.60% |
+| M30 | Packaging Shortage | 460 | 11.02% | 88.62% |
+| M31 | Raw Material Shortage | 245 | 5.87% | 94.49% |
+| M40 | Waiting for Quality Release | 140 | 3.35% | 97.84% |
+| M21 | Electrical Failure | 90 | 2.16% | 100.00% |
+
+*Total OEE-impacting downtime: **4,175 minutes**.*
+
+> Product changeovers account for 46.11% of total downtime. The four leading causes represent 88.62% of accumulated losses, highlighting setup reduction, maintenance, and material availability as improvement opportunities.
+
+#### Product Quality Analysis
+
+> Quality indicators were calculated by production order and consolidated by product SKU, combining production quantities, valid quality inspections, and nominal product weights.
+
+**The analysis includes:**
+
+- Produced and rejected quantities.
+- Scrap rate by product.
+- Average inspected weight compared with nominal weight.
+- Estimated excess product weight in kilograms.
+- Inspection coverage by production order.
+
+> All 11 products achieved 100% inspection coverage across their valid production orders.
+
+<p align="center">
+  <img src="img/products.png" alt="Products">
+</p>
+
+<p align="center">
+  <img src="img/scrap_rate.png" alt="Scrap Rate">
+</p>
+
+**Key findings:**
+
+| Indicator | Product | Result |
+|---|---|---:|
+| Highest excess product weight | ACH-PO-800 - 800 g Chocolate Powder | 3,622.55 kg |
+| Highest scrap rate | BIS-REC-CHOC-90 - 90 g Chocolate Sandwich Biscuit | 3.53% |
+
+- The two chocolate powder products (400 g and 800 g) accumulated **5,498.07 kg** of estimated excess weight.
+- The 90 g chocolate sandwich biscuit had the highest scrap rate, with 17,607 rejected units.
+- Excess weight was estimated using the difference between average inspected weight and nominal product weight, multiplied by the approved production quantity.
+
+#### Gold Analytical Deliverables
+
+> The following analytical datasets have been developed in the notebook and are candidates for persistence as Delta tables:
+
+| Dataset | Description | Status |
+|---|---|---|
+| `gold.oee_linha_dia` | Daily OEE metrics by production line | Calculated |
+| `gold.paradas_motivo` | Downtime occurrences and aggregated duration by reason | Calculated |
+| Quality analysis | Scrap rates and excess product weight by SKU | Calculated |
+
+> Delta table persistence and final schema validation remain pending.
+
+#### IoT sensors
+
+> The next notebook, `02_gold_iot_analysis.py`, will focus on industrial IoT analytics:
+
+- Identify machine zero-speed intervals not matched by MES downtime records.
+- Investigate vibration patterns and potential abnormal machine behavior.
+- Compare IoT events with reported production downtime.
+- Develop analytical datasets for unreported machine stoppages.
+
+> The final objective is to integrate production, downtime, quality, and IoT indicators into a business-oriented dashboard.
 
 ### Criterion
 
@@ -240,6 +351,9 @@ Project_FoodFactoryAnalytics/
 │       └── project_description.pdf
 │
 ├── img/
+│   ├── downtime_pareto.png
+│   ├── products.png
+│   ├── scrap_rate.png
 │   └── comunidados_logo.png
 │
 ├── notebooks/
@@ -248,7 +362,8 @@ Project_FoodFactoryAnalytics/
 │   ├── silver/
 │   │   └── 01_silver_transformation.ipynb
 │   └── gold/ 
-│       └── 01_gold_oee.ipynb
+│       ├── 01_gold_oee_downtime.ipynb
+│       └── 02_gold_iot_analysis.ipynb
 │
 ├── sql/
 │   └── catalog_schema_creation.sql
