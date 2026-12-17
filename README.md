@@ -30,7 +30,7 @@ In Progress
 - [x] Analytical data modeling (Gold Layer).
 - [x] OEE calculations and validation.
 - [X] Downtime and quality analysis.
-- [ ] IoT integration and micro-stoppage detection.
+- [x] IoT integration and micro-stoppage detection.
 - [ ] Incremental processing and pipeline orchestration.
 - [ ] Interactive Streamlit dashboard.
 - [ ] Documentation and final project review.
@@ -277,6 +277,10 @@ Business rules:
 - The 90 g chocolate sandwich biscuit had the highest scrap rate, with 17,607 rejected units.
 - Excess weight was estimated using the difference between average inspected weight and nominal product weight, multiplied by the approved production quantity.
 
+<p align="center">
+  <img src="img/rej_by_prod.png" alt="Rejection by Product">
+</p>
+
 #### Gold Analytical Deliverables
 
 > The following analytical datasets have been developed in the notebook and are candidates for persistence as Delta tables:
@@ -299,6 +303,10 @@ Business rules:
 - Develop analytical datasets for unreported machine stoppages.
 
 > The final objective is to integrate production, downtime, quality, and IoT indicators into a business-oriented dashboard.
+
+<p align="center">
+  <img src="img/vibration_trend.png" alt="Vibration Trend">
+</p>
 
 ### Criterion
 
