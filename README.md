@@ -182,7 +182,7 @@ In Progress
 
 > The Gold layer transforms validated Silver datasets into business-oriented analytical metrics to support production efficiency, downtime management, and quality monitoring.
 
-> The first analytical notebook, `01_gold_oee_downtime.py`, implements OEE, downtime Pareto, and product quality analyses.
+> The first analytical notebook, `01_gold_oee_downtime.ipynb`, implements OEE, downtime Pareto, and product quality analyses.
 
 #### Overall Equipment Effectiveness (OEE)
 
@@ -291,7 +291,7 @@ Business rules:
 
 #### IoT sensors
 
-> The next notebook, `02_gold_iot_analysis.py`, will focus on industrial IoT analytics:
+> The next notebook, `02_gold_iot_analysis.ipynb`, will focus on industrial IoT analytics:
 
 - Identify machine zero-speed intervals not matched by MES downtime records.
 - Investigate vibration patterns and potential abnormal machine behavior.
