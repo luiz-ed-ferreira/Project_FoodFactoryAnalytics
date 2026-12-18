@@ -27,7 +27,8 @@ In Progress
 - [X] Raw data ingestion (Bronze Layer).
 - [x] Data standardization and validation (Silver Layer).
 - [x] Quarantine implementation.
-- [x] Analytical data modeling (Gold Layer).
+- [x] Gold analytical logic and indicator development.
+- [x] Gold Delta table persistence and final validation.
 - [x] OEE calculations and validation.
 - [X] Downtime and quality analysis.
 - [x] IoT integration and micro-stoppage detection.
@@ -182,7 +183,8 @@ In Progress
 
 > The Gold layer transforms validated Silver datasets into business-oriented analytical metrics to support production efficiency, downtime management, and quality monitoring.
 
-> The first analytical notebook, `01_gold_oee_downtime.ipynb`, implements OEE, downtime Pareto, and product quality analyses.
+- The first analytical notebook, `01_gold_oee_downtime.ipynb`, implements OEE, downtime Pareto, and product quality analyses.
+- The second analytical notebook, `02_gold_iot_analysis.ipynb`, implements IoT sensors analysis and product rejection rate.
 
 #### Overall Equipment Effectiveness (OEE)
 
@@ -262,51 +264,83 @@ Business rules:
   <img src="img/products.png" alt="Products">
 </p>
 
-<p align="center">
-  <img src="img/scrap_rate.png" alt="Scrap Rate">
-</p>
 
-**Key findings:**
-
-| Indicator | Product | Result |
-|---|---|---:|
-| Highest excess product weight | ACH-PO-800 - 800 g Chocolate Powder | 3,622.55 kg |
-| Highest scrap rate | BIS-REC-CHOC-90 - 90 g Chocolate Sandwich Biscuit | 3.53% |
-
-- The two chocolate powder products (400 g and 800 g) accumulated **5,498.07 kg** of estimated excess weight.
-- The 90 g chocolate sandwich biscuit had the highest scrap rate, with 17,607 rejected units.
-- Excess weight was estimated using the difference between average inspected weight and nominal product weight, multiplied by the approved production quantity.
+**Key findings from the validated analysis:**
 
 <p align="center">
   <img src="img/rej_by_prod.png" alt="Rejection by Product">
 </p>
 
-#### Gold Analytical Deliverables
+| Indicator | Product | Result |
+|---|---|---:|
+| Highest rejection rate | BIS-REC-CHOC-90 - 90 g Chocolate Sandwich Biscuit | 10.53% (12 rejected / 114 inspected) |
 
-> The following analytical datasets have been developed in the notebook and are candidates for persistence as Delta tables:
+- Estimated excess product weight: **9,375.4 kg** across the analyzed production.
+- Excess weight is estimated using the difference between average inspected weight and nominal product weight, multiplied by the approved production quantity.
+- Rejection rate and excess weight are different quality dimensions and should be presented separately in the dashboard.
 
-| Dataset | Description | Status |
-|---|---|---|
-| `gold.oee_linha_dia` | Daily OEE metrics by production line | Calculated |
-| `gold.paradas_motivo` | Downtime occurrences and aggregated duration by reason | Calculated |
-| Quality analysis | Scrap rates and excess product weight by SKU | Calculated |
+<p align="center">
+  <img src="img/scrap_rate.png" alt="Scrap Rate">
+</p>
 
-> Delta table persistence and final schema validation remain pending.
+#### IoT Sensor Analysis and Unreported Stoppages
 
-#### IoT sensors
+> The notebook `02_gold_iot_analysis.ipynb` integrates zero-speed sensor events with MES downtime records and production orders. The results are estimates based on sensor sampling and event-grouping rules; they should not be interpreted as confirmed downtime causes without operational validation.
 
-> The next notebook, `02_gold_iot_analysis.ipynb`, will focus on industrial IoT analytics:
+**Sensor sampling validation:**
 
-- Identify machine zero-speed intervals not matched by MES downtime records.
-- Investigate vibration patterns and potential abnormal machine behavior.
-- Compare IoT events with reported production downtime.
-- Develop analytical datasets for unreported machine stoppages.
+- 45,776 valid IoT readings were analyzed across the four production lines.
+- The nominal sampling interval is 60 seconds.
+- 45,424 intervals were exactly 60 seconds; 304 intervals were 120 seconds.
+- Longer intervals were primarily explained by expected non-production periods: overnight and weekend gaps.
 
-> The final objective is to integrate production, downtime, quality, and IoT indicators into a business-oriented dashboard.
+**Vibration before mechanical breakdown:**
+
+- 25 MES mechanical breakdown events (reason M20) were analyzed.
+- Mean vibration in the 30-minute window before breakdown, considering readings while the line was running: **4.25 mm/s**.
+- Mean vibration during normal operation: **2.43 mm/s**.
+- This is an observed association and a potential predictive-maintenance signal, not evidence of causality.
 
 <p align="center">
   <img src="img/vibration_trend.png" alt="Vibration Trend">
 </p>
+
+**Zero-speed events and MES reconciliation:**
+
+- 7,289 zero-speed readings were grouped into 706 events.
+- Estimated total duration across these events: 7,339 minutes.
+- After matching events against MES downtime intervals:
+  - 256 events were fully covered by MES downtime records (6,230 estimated minutes).
+  - 3 events were partially covered (82 estimated minutes, of which 70 minutes overlapped MES records).
+  - 447 events had no overlap with MES downtime records, totaling **1,027 estimated minutes**.
+- The 447 events without MES overlap were further compared with production order intervals:
+  - 412 events and **959 minutes** occurred within active production orders.
+  - 35 events and **68 minutes** occurred outside active production order intervals.
+- The 959 minutes are the strongest indicator of zero-speed time during active production without a corresponding MES downtime record. They remain estimated sensor-based events, not confirmed stoppage duration.
+- The 68 minutes outside active orders are kept separate because they may relate to gaps between orders or other operating conditions.
+- Partially reported events are also kept separate; their 12 uncovered minutes are not added to the 1,027-minute no-overlap total.
+
+> Event duration is estimated from the first and last zero-speed readings, adding one nominal 60-second sampling interval. Because events can contain 120-second sampling gaps, this method is an estimate and may not represent the exact physical stoppage duration.
+
+#### Gold Analytical Deliverables and Proposed Delta Tables
+
+> The analytical logic has been developed and validated in the Gold notebooks. No Gold Delta tables have been persisted yet. The following four tables are the proposed persistence contract, directly aligned with the four management questions.
+
+| Proposed Delta Table | Grain | Main Contents | Management Question |
+|---|---|---|---|
+| `gold.oee_linha_dia` | Production line + day | Planned time, downtime impacting OEE, operating time, Availability, Performance, Quality, and OEE | What is the OEE of each production line? |
+| `gold.paradas_motivo` | Production line + downtime reason | Event count, total lost minutes, percentage contribution, and ranking | Which downtime reasons account for the greatest production losses? |
+| `gold.qualidade_produto` | Product + analysis period | Inspected/produced quantity, rejected quantity, rejection rate, nominal and average inspected weight, and estimated excess weight (kg) | Which products have the highest rejection rates, and how much excess product weight is generated? |
+| `gold.iot_paradas_nao_apontadas` | Individual zero-speed event | Line, event start/end estimate, estimated duration, zero-speed reading count, MES matching status, and production-order context | How much machine downtime remains unreported in the production system? |
+
+**Persistence status:**
+
+- OEE, downtime Pareto, and product quality calculations: developed and analyzed.
+- IoT zero-speed event detection, MES reconciliation, production-order comparison, and vibration analysis: developed and analyzed.
+- Creation of the four Gold Delta tables: pending.
+- Final Gold schema and data-quality validation: pending.
+
+> The dashboard will consume these persisted Gold tables. It will not independently redefine or recalculate the business rules.
 
 ### Criterion
 
