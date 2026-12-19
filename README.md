@@ -422,10 +422,12 @@ Project_FoodFactoryAnalytics/
 │       └── project_description.pdf
 │
 ├── img/
+│   ├── comunidados_logo.png
 │   ├── downtime_pareto.png
 │   ├── products.png
+│   ├── rej_by_prod.png
 │   ├── scrap_rate.png
-│   └── comunidados_logo.png
+│   └── vibration_trend.png
 │
 ├── notebooks/
 │   ├── bronze/
