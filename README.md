@@ -28,10 +28,10 @@ In Progress
 - [x] Data standardization and validation (Silver Layer).
 - [x] Quarantine implementation.
 - [x] Gold analytical logic and indicator development.
-- [x] Gold Delta table persistence and final validation.
 - [x] OEE calculations and validation.
 - [X] Downtime and quality analysis.
 - [x] IoT integration and micro-stoppage detection.
+- [x] Gold Delta table persistence and final validation.
 - [ ] Incremental processing and pipeline orchestration.
 - [ ] Interactive Streamlit dashboard.
 - [ ] Documentation and final project review.
@@ -260,11 +260,6 @@ Business rules:
 
 > All 11 products achieved 100% inspection coverage across their valid production orders.
 
-<p align="center">
-  <img src="img/products.png" alt="Products">
-</p>
-
-
 **Key findings from the validated analysis:**
 
 <p align="center">
@@ -274,6 +269,10 @@ Business rules:
 | Indicator | Product | Result |
 |---|---|---:|
 | Highest rejection rate | BIS-REC-CHOC-90 - 90 g Chocolate Sandwich Biscuit | 10.53% (12 rejected / 114 inspected) |
+
+<p align="center">
+  <img src="img/products.png" alt="Products">
+</p>
 
 - Estimated excess product weight: **9,375.4 kg** across the analyzed production.
 - Excess weight is estimated using the difference between average inspected weight and nominal product weight, multiplied by the approved production quantity.
@@ -296,14 +295,14 @@ Business rules:
 
 **Vibration before mechanical breakdown:**
 
+<p align="center">
+  <img src="img/vibration_trend.png" alt="Vibration Trend">
+</p>
+
 - 25 MES mechanical breakdown events (reason M20) were analyzed.
 - Mean vibration in the 30-minute window before breakdown, considering readings while the line was running: **4.25 mm/s**.
 - Mean vibration during normal operation: **2.43 mm/s**.
 - This is an observed association and a potential predictive-maintenance signal, not evidence of causality.
-
-<p align="center">
-  <img src="img/vibration_trend.png" alt="Vibration Trend">
-</p>
 
 **Zero-speed events and MES reconciliation:**
 
@@ -322,25 +321,55 @@ Business rules:
 
 > Event duration is estimated from the first and last zero-speed readings, adding one nominal 60-second sampling interval. Because events can contain 120-second sampling gaps, this method is an estimate and may not represent the exact physical stoppage duration.
 
-#### Gold Analytical Deliverables and Proposed Delta Tables
+#### Gold Analytical Deliverables
 
-> The analytical logic has been developed and validated in the Gold notebooks. No Gold Delta tables have been persisted yet. The following four tables are the proposed persistence contract, directly aligned with the four management questions.
+> The four Gold analytical datasets have been persisted as Delta tables in Unity Catalog and successfully validated through readback checks.
 
-| Proposed Delta Table | Grain | Main Contents | Management Question |
-|---|---|---|---|
-| `gold.oee_linha_dia` | Production line + day | Planned time, downtime impacting OEE, operating time, Availability, Performance, Quality, and OEE | What is the OEE of each production line? |
-| `gold.paradas_motivo` | Production line + downtime reason | Event count, total lost minutes, percentage contribution, and ranking | Which downtime reasons account for the greatest production losses? |
-| `gold.qualidade_produto` | Product + analysis period | Inspected/produced quantity, rejected quantity, rejection rate, nominal and average inspected weight, and estimated excess weight (kg) | Which products have the highest rejection rates, and how much excess product weight is generated? |
-| `gold.iot_paradas_nao_apontadas` | Individual zero-speed event | Line, event start/end estimate, estimated duration, zero-speed reading count, MES matching status, and production-order context | How much machine downtime remains unreported in the production system? |
+| Delta Table | Granularity | Records | Description | Status |
+|---|---|---:|---|---|
+| `gold.oee_linha_dia` | Production line / day | 48 | Daily OEE metrics, production quantities, and downtime indicators | Validated |
+| `gold.paradas_motivo` | Downtime reason | 7 | Downtime occurrences, lost time, and Pareto contribution | Validated |
+| `gold.qualidade_produto` | Product SKU | 11 | Production scrap, inspection rejection rate, inspection coverage, and excess weight | Validated |
+| `gold.iot_paradas_nao_apontadas` | IoT event | 447 | Zero-speed events without corresponding MES downtime records, including production-order reconciliation | Validated |
 
-**Persistence status:**
+All four tables are stored in the `food_factory_analytics.gold` schema.
 
-- OEE, downtime Pareto, and product quality calculations: developed and analyzed.
-- IoT zero-speed event detection, MES reconciliation, production-order comparison, and vibration analysis: developed and analyzed.
-- Creation of the four Gold Delta tables: pending.
-- Final Gold schema and data-quality validation: pending.
+**Integrated validation results:**
 
-> The dashboard will consume these persisted Gold tables. It will not independently redefine or recalculate the business rules.
+- OEE: 48 line/day records, including 39 complete and 9 incomplete production days. Incomplete days retain null OEE values.
+- Downtime: 203 OEE-impacting events, totaling 4,175 minutes of production losses.
+- Quality: 2,790,660 units produced, 56,647 production rejects, 1,188 valid inspections, and 9,375.38 kg of estimated excess product weight.
+- IoT: 447 unreported zero-speed events, representing 1,027 estimated minutes. Of these, 959 minutes overlapped active production orders, while 68 minutes occurred outside production-order intervals.
+
+##### IoT Sensor Analysis
+
+> The `02_gold_iot_analysis.ipynb` notebook integrates industrial sensor readings with MES downtime and production-order records to identify potential unreported machine stoppages.
+
+**Key findings:**
+
+- Analyzed 45,776 valid IoT sensor readings across four production lines.
+- Identified 25 mechanical breakdown events (M20) with higher average vibration during the 30-minute period before the reported breakdown: 4.25 mm/s versus 2.43 mm/s during normal operation.
+- Detected 447 zero-speed events without corresponding MES downtime records.
+- Estimated 1,027 minutes across these events, including 959 minutes overlapping active production orders and 68 minutes outside production-order intervals.
+- Identified 3 partially reported events, with 82 estimated minutes, 70 minutes overlapping reported downtime, and 12 minutes not covered by MES records.
+
+> **Important:** IoT zero-speed intervals are sensor-based estimates and do not independently confirm physical machine stoppages. The 959 minutes overlapping active production orders represent potential unreported production interruptions, not confirmed downtime. Partially reported events are tracked separately and are not included in the 1,027-minute total.
+
+##### Gold Layer Validation
+
+> An integrated validation notebook, `03_gold_validation.ipynb`, was created to inspect the persisted Gold tables and verify their analytical consistency.
+
+Validation covered:
+
+- Record counts and expected table schemas.
+- Uniqueness of analytical keys and event identifiers.
+- Null values in mandatory fields.
+- OEE calculation rules for complete and incomplete production days.
+- Downtime event and duration reconciliation.
+- Product quality and inspection totals.
+- IoT event status and production-order overlap reconciliation.
+
+> All four Gold tables passed the integrated validation checks and their persisted results matched the previously calculated analytical metrics.
 
 ### Criterion
 
@@ -405,7 +434,8 @@ Project_FoodFactoryAnalytics/
 │   │   └── 01_silver_transformation.ipynb
 │   └── gold/ 
 │       ├── 01_gold_oee_downtime.ipynb
-│       └── 02_gold_iot_analysis.ipynb
+│       ├── 02_gold_iot_analysis.ipynb
+│       └── 03_gold_validation.ipynb
 │
 ├── sql/
 │   └── catalog_schema_creation.sql
