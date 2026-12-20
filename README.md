@@ -32,8 +32,12 @@ In Progress
 - [X] Downtime and quality analysis.
 - [x] IoT integration and micro-stoppage detection.
 - [x] Gold Delta table persistence and final validation.
-- [ ] Incremental processing and pipeline orchestration.
-- [ ] Interactive Streamlit dashboard.
+- [x] Define the executive dashboard scope and business questions.
+- [x] Define the local Streamlit and Databricks architecture.
+- [ ] Configure Databricks SQL Warehouse access.
+- [ ] Implement the Streamlit application structure.
+- [ ] Build the four executive analytical sections.
+- [ ] Implement pipeline orchestration using Databricks Jobs.
 - [ ] Documentation and final project review.
 
 ### Project Scope
@@ -371,6 +375,87 @@ Validation covered:
 
 > All four Gold tables passed the integrated validation checks and their persisted results matched the previously calculated analytical metrics.
 
+### Streamlit Executive Dashboard
+
+The project will include a lightweight, single-page executive dashboard developed with Streamlit and executed locally on the developer's machine (WSL2 / Ubuntu).
+
+The dashboard will consume the analytical datasets persisted in the Databricks Gold layer, providing management with direct answers to the four main business questions (mockup include):
+
+1. **What is the OEE of each production line?**
+   - Consolidated OEE by production line.
+   - Comparison of operational efficiency across lines.
+
+<p align="center">
+  <img src="img/mockup_1.png" alt="Mockup">
+</p>
+
+2. **Which downtime reasons account for the greatest production losses?**
+   - Downtime Pareto analysis.
+   - Lost production time by downtime reason.
+
+3. **Which products have the highest quality issues and excess weight?**
+   - Production rejection rates.
+   - Inspection rejection rates.
+   - Excess product weight.
+
+4. **How much downtime is not reported in the production management system (MES)?**
+   - Estimated unreported downtime events detected through IoT sensor readings.
+   - Estimated duration of events without corresponding MES records.
+   - Reconciliation with active production orders.
+
+<p align="center">
+  <img src="img/mockup_2.png" alt="Mockup">
+</p>
+
+#### Application Architecture
+
+The application will follow a separation-of-concerns approach:
+
+- **Databricks:** Responsible for data ingestion, transformation, business rules, analytical calculations, and Gold table persistence.
+- **Databricks Jobs:** Responsible for future pipeline orchestration and scheduled execution.
+- **Databricks SQL Warehouse:** Provides SQL access to the published Gold datasets.
+- **Streamlit:** Runs locally on the developer's machine and retrieves analytical data from Databricks to render the executive dashboard.
+
+#### Data Flow
+
+```text
+Source Files
+    |
+    v
+Databricks Data Pipeline
+    |
+    v
+Bronze Layer
+    |
+    v
+Silver Layer
+    |
+    v
+Gold Layer (Delta Tables)
+    |
+    v
+Databricks Jobs
+    | 
+    v
+Databricks SQL Warehouse
+    |
+    v
+Local Streamlit Application
+    |
+    v
+Single-Page Executive Dashboard
+```
+
+#### Technical Design Principles
+
+- Keep data processing and business calculations within Databricks.
+- Use the Gold layer as the single source of analytical data for the dashboard.
+- Retrieve data through the Databricks SQL Connector for Python.
+- Avoid duplicating business rules and KPI calculations in Streamlit.
+- Keep the dashboard focused on the four management questions, avoiding unnecessary pages and visual complexity.
+- Store connection credentials securely in local environment variables (`.env`) and exclude sensitive configuration files from version control.
+- Keep data orchestration independent from dashboard execution.
+
 ### Criterion
 
 > The project is structured around tree levels of technical complexity.
@@ -425,6 +510,8 @@ Project_FoodFactoryAnalytics/
 │   ├── comunidados_logo.png
 │   ├── downtime_pareto.png
 │   ├── products.png
+│   ├── mockup_1.png
+│   ├── mockup_2.png
 │   ├── rej_by_prod.png
 │   ├── scrap_rate.png
 │   └── vibration_trend.png
