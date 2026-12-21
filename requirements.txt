@@ -6,3 +6,6 @@ databricks-sql-connector
 
 #Environment variable management
 python-dotenv
+
+#Others
+plotly
