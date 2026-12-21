@@ -411,7 +411,7 @@ The dashboard will consume the analytical datasets persisted in the Databricks G
 <p align="center">
   <img src="img/streamlit_1.png" alt="Streamlit">
   <img src="img/streamlit_2.png" alt="Streamlit">
-  <img src="img/streamlit_2.png" alt="Streamlit">
+  <img src="img/streamlit_3.png" alt="Streamlit">
 </p>
 
 #### Application Architecture
