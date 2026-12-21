@@ -36,8 +36,8 @@ Completed [Approved]
 - [x] Define the local Streamlit and Databricks architecture.
 - [x] Configure Databricks SQL Warehouse access.
 - [x] Implement the Streamlit application structure.
-- [ ] Implement pipeline orchestration using Databricks Jobs.
-- [ ] Documentation and final project review.
+- [x] Implement pipeline orchestration using Databricks Jobs.
+- [x] Documentation and final project review.
 
 ### Project Scope
 
