@@ -406,6 +406,14 @@ The dashboard will consume the analytical datasets persisted in the Databricks G
   <img src="img/mockup_2.png" alt="Mockup">
 </p>
 
+#### Final Version Streamlit Executive Dashboard
+
+<p align="center">
+  <img src="img/streamlit_1.png" alt="Streamlit">
+  <img src="img/streamlit_2.png" alt="Streamlit">
+  <img src="img/streamlit_2.png" alt="Streamlit">
+</p>
+
 #### Application Architecture
 
 The application will follow a separation-of-concerns approach:
