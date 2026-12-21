@@ -526,6 +526,11 @@ Project_FoodFactoryAnalytics/
 │       ├── 02_gold_iot_analysis.ipynb
 │       └── 03_gold_validation.ipynb
 │
+├── streamlit_app/
+│   ├── app.py
+│   ├── requirements.txt
+│   └── .env.example│
+│
 ├── sql/
 │   └── catalog_schema_creation.sql
 │
