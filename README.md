@@ -463,6 +463,32 @@ Single-Page Executive Dashboard
 - Store connection credentials securely in local environment variables (`.env`) and exclude sensitive configuration files from version control.
 - Keep data orchestration independent from dashboard execution.
 
+### Databricks Jobs Orchestration
+
+> The end-to-end data pipeline is orchestrated using **Databricks Jobs (Lakeflow Jobs)** with Serverless compute.
+
+> The workflow consists of five notebook tasks organized through task dependencies:
+
+1. **Bronze Ingestion** – Reads raw CSV and JSON files from the Unity Catalog Volume and persists the source datasets as Delta tables.
+2. **Silver Transformation** – Applies data cleaning, deduplication, business validations, and quarantine rules.
+3. **Gold OEE & Downtime** – Generates the daily OEE and downtime Pareto analytical tables.
+4. **Gold IoT Analysis** – Processes unreported machine stoppages and product quality metrics.
+5. **Gold Validation** – Validates the four persisted Gold tables through automated data quality checks.
+
+> The two Gold processing tasks execute in parallel after Silver completes successfully. The final validation task starts only after both Gold tasks finish successfully.
+
+**Execution flow:**
+
+<p align="center">
+  <img src="img/pipeline.png" alt="Pipeline">
+</p>
+
+> The final validation task includes 15 automated checks covering record uniqueness, null keys, business totals, inspection coverage, MES status consistency, and IoT duration reconciliation. Critical validation failures raise exceptions, causing the task and workflow to fail.
+
+> The complete workflow was successfully executed and validated using Databricks Serverless compute.
+
+> The pipeline is configured for manual execution. Scheduled execution is available but remains disabled.
+
 ### Criterion
 
 > The project is structured around tree levels of technical complexity.
