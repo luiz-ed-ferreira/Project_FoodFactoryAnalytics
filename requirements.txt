@@ -1,0 +1,8 @@
+#Dashboard framework
+streamlit
+
+#Databricks SQL connectivity
+databricks-sql-connector
+
+#Environment variable management
+python-dotenv
